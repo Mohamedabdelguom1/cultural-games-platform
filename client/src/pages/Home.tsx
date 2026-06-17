@@ -1,328 +1,181 @@
-import { useAuth } from "@/_core/hooks/useAuth";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { useLocation } from "wouter";
+import { useAuth } from "@/_core/hooks/useAuth";
 import { getLoginUrl } from "@/const";
-import { Sparkles, Users, Brain, Trophy, Zap } from "lucide-react";
+import { GAME_CATEGORIES, GAME_MODES } from "@shared/const";
+
+const STARS = Array.from({ length: 40 }, (_, i) => ({
+  id: i,
+  x: Math.random() * 100,
+  y: Math.random() * 100,
+  size: Math.random() * 2 + 1,
+  opacity: Math.random() * 0.6 + 0.2,
+}));
 
 export default function Home() {
-  const { user, loading, isAuthenticated } = useAuth();
   const [, navigate] = useLocation();
-
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin mb-4">
-            <Sparkles className="w-12 h-12 text-cyan-400" />
-          </div>
-          <p className="text-xl text-cyan-400">جاري التحميل...</p>
-        </div>
-      </div>
-    );
-  }
+  const { user, loading } = useAuth();
 
   return (
-    <div className="min-h-screen relative z-10">
-      {/* الشريط العلوي */}
-      <header className="border-b border-cyan-400/30 backdrop-blur-sm sticky top-0 z-40">
-        <div className="container flex items-center justify-between py-3 md:py-4">
-          <div className="flex items-center gap-2 min-w-0">
-            <Sparkles className="w-6 md:w-8 h-6 md:h-8 text-cyan-400 flex-shrink-0" />
-            <h1 className="text-lg md:text-2xl font-bold title-cosmic truncate">منصة الألعاب</h1>
-          </div>
-          <div className="flex items-center gap-2 md:gap-4 flex-shrink-0">
-            {isAuthenticated ? (
-              <>
-                <span className="text-cyan-400 text-xs md:text-sm hidden sm:inline">مرحباً, {user?.name}</span>
-                <Button
-                  variant="outline"
-                  onClick={() => navigate("/profile")}
-                  className="btn-secondary text-xs md:text-sm"
-                >
-                  ملفي
-                </Button>
-              </>
-            ) : (
-              <Button
-                className="btn-cosmic text-xs md:text-sm"
-                onClick={() => (window.location.href = getLoginUrl())}
+    <div className="min-h-screen flex flex-col relative overflow-hidden">
+      {/* Stars */}
+      <div className="fixed inset-0 pointer-events-none">
+        {STARS.map(s => (
+          <div
+            key={s.id}
+            className="absolute rounded-full bg-white"
+            style={{
+              left: `${s.x}%`,
+              top: `${s.y}%`,
+              width: s.size,
+              height: s.size,
+              opacity: s.opacity,
+            }}
+          />
+        ))}
+      </div>
+
+      {/* Nav */}
+      <nav className="relative z-10 flex items-center justify-between px-6 py-4">
+        <div className="flex items-center gap-3">
+          <span className="text-3xl animate-float">🕌</span>
+          <span className="text-gold font-bold text-xl" style={{ fontFamily: "Amiri, serif" }}>
+            منارة الثقافة
+          </span>
+        </div>
+        <div className="flex items-center gap-3">
+          {loading ? null : user ? (
+            <div className="flex items-center gap-3">
+              <button
+                onClick={() => navigate("/leaderboard")}
+                className="btn-outline-gold px-4 py-2 text-sm"
               >
-                دخول
-              </Button>
-            )}
-          </div>
-        </div>
-      </header>
-
-      {/* القسم الرئيسي */}
-      <section className="container py-12 md:py-20">
-        <div className="grid md:grid-cols-2 gap-8 md:gap-12 items-center">
-          {/* النص */}
-            <div className="space-y-6 md:space-y-8 fade-in">
-            <div className="space-y-3 md:space-y-4">
-              <h2 className="text-3xl md:text-5xl lg:text-6xl font-bold title-cosmic">
-                اختبر معلوماتك
-              </h2>
-              <p className="text-base md:text-lg lg:text-xl text-slate-300 leading-relaxed">
-                انضم إلى آلاف اللاعبين في مسابقات ثقافية مشوقة. تنافس مع أصدقائك، اكسب نقاطاً، وتصدر لوحة المتصدرين العالمية.
-              </p>
+                🏆 المتصدرون
+              </button>
+              <button
+                onClick={() => navigate("/profile")}
+                className="flex items-center gap-2 card-islamic px-4 py-2 rounded-lg text-sm"
+              >
+                <span className="text-xl">{(user as any).avatar ?? "🦁"}</span>
+                <span className="text-cream text-sm">{(user as any).name}</span>
+              </button>
             </div>
-
-            <div className="flex flex-col sm:flex-row gap-3 md:gap-4">
-              {isAuthenticated ? (
-                <>
-                  <Button
-                    className="btn-cosmic text-sm md:text-base py-4 md:py-6 px-6 md:px-8"
-                    onClick={() => navigate("/create-room")}
-                  >
-                    إنشاء غرفة
-                  </Button>
-                  <Button
-                    className="btn-secondary text-sm md:text-base py-4 md:py-6 px-6 md:px-8"
-                    onClick={() => navigate("/join-room")}
-                  >
-                    الانضمام
-                  </Button>
-                </>
-              ) : (
-                <Button
-                  className="btn-cosmic text-sm md:text-base py-4 md:py-6 px-6 md:px-8"
-                  onClick={() => (window.location.href = getLoginUrl())}
-                >
-                  ابدأ الآن
-                </Button>
-              )}
-            </div>
-
-            {/* الإحصائيات السريعة */}
-            <div className="grid grid-cols-3 gap-2 md:gap-4 pt-6 md:pt-8">
-              <div className="card-cosmic text-center p-3 md:p-4">
-                <div className="text-2xl md:text-3xl font-bold text-cyan-400">1000+</div>
-                <div className="text-xs md:text-sm text-slate-400">لاعب</div>
-              </div>
-              <div className="card-cosmic text-center p-3 md:p-4">
-                <div className="text-2xl md:text-3xl font-bold text-cyan-400">5000+</div>
-                <div className="text-xs md:text-sm text-slate-400">سؤال</div>
-              </div>
-              <div className="card-cosmic text-center p-3 md:p-4">
-                <div className="text-2xl md:text-3xl font-bold text-cyan-400">24/7</div>
-                <div className="text-xs md:text-sm text-slate-400">متاح</div>
-              </div>
-            </div>
-          </div>
-
-          {/* الرسوم التوضيحية */}
-          <div className="relative h-96 md:h-full min-h-96">
-            {/* كرات كوكبية */}
-            <div className="absolute top-10 left-10 w-32 h-32 planet bg-gradient-to-br from-cyan-400/20 to-purple-500/20"></div>
-            <div className="absolute bottom-20 right-10 w-40 h-40 planet bg-gradient-to-br from-purple-500/20 to-cyan-400/20"></div>
-            <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-48 h-48 planet bg-gradient-to-br from-cyan-400/10 to-purple-500/10"></div>
-
-            {/* نجوم متحركة */}
-            <div className="absolute inset-0 overflow-hidden">
-              {[...Array(20)].map((_, i) => (
-                <div
-                  key={i}
-                  className="absolute w-1 h-1 bg-white rounded-full"
-                  style={{
-                    left: `${Math.random() * 100}%`,
-                    top: `${Math.random() * 100}%`,
-                    animation: `twinkle ${2 + Math.random() * 3}s infinite`,
-                    animationDelay: `${Math.random() * 2}s`,
-                  }}
-                ></div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* قسم الميزات */}
-      <section className="container py-20">
-        <h3 className="text-4xl font-bold title-cosmic text-center mb-16">
-          لماذا تختار منصتنا؟
-        </h3>
-
-        <div className="grid md:grid-cols-3 gap-8">
-          {/* ميزة 1 */}
-          <Card className="card-cosmic group hover:scale-105 transition-transform duration-300">
-            <div className="p-8 text-center space-y-4">
-              <div className="flex justify-center">
-                <div className="p-4 rounded-lg bg-cyan-400/10">
-                  <Users className="w-8 h-8 text-cyan-400" />
-                </div>
-              </div>
-              <h4 className="text-xl font-bold text-cyan-400">لعب جماعي</h4>
-              <p className="text-slate-300">
-                العب مع أصدقائك أو مع لاعبين من حول العالم في غرف خاصة أو عامة
-              </p>
-            </div>
-          </Card>
-
-          {/* ميزة 2 */}
-          <Card className="card-cosmic group hover:scale-105 transition-transform duration-300">
-            <div className="p-8 text-center space-y-4">
-              <div className="flex justify-center">
-                <div className="p-4 rounded-lg bg-purple-500/10">
-                  <Brain className="w-8 h-8 text-purple-400" />
-                </div>
-              </div>
-              <h4 className="text-xl font-bold text-purple-400">أسئلة متنوعة</h4>
-              <p className="text-slate-300">
-                أسئلة في الإسلاميات والعلوم والفن والتاريخ والجغرافيا والثقافة العامة
-              </p>
-            </div>
-          </Card>
-
-          {/* ميزة 3 */}
-          <Card className="card-cosmic group hover:scale-105 transition-transform duration-300">
-            <div className="p-8 text-center space-y-4">
-              <div className="flex justify-center">
-                <div className="p-4 rounded-lg bg-cyan-400/10">
-                  <Trophy className="w-8 h-8 text-cyan-400" />
-                </div>
-              </div>
-              <h4 className="text-xl font-bold text-cyan-400">لوحة متصدرين</h4>
-              <p className="text-slate-300">
-                تنافس مع اللاعبين الآخرين وتصدر لوحة المتصدرين العالمية
-              </p>
-            </div>
-          </Card>
-
-          {/* ميزة 4 */}
-          <Card className="card-cosmic group hover:scale-105 transition-transform duration-300">
-            <div className="p-8 text-center space-y-4">
-              <div className="flex justify-center">
-                <div className="p-4 rounded-lg bg-green-500/10">
-                  <Zap className="w-8 h-8 text-green-400" />
-                </div>
-              </div>
-              <h4 className="text-xl font-bold text-green-400">سرعة وتشويق</h4>
-              <p className="text-slate-300">
-                مؤقت للإجابة وتأثيرات بصرية مشوقة تجعل اللعبة أكثر إثارة
-              </p>
-            </div>
-          </Card>
-
-          {/* ميزة 5 */}
-          <Card className="card-cosmic group hover:scale-105 transition-transform duration-300">
-            <div className="p-8 text-center space-y-4">
-              <div className="flex justify-center">
-                <div className="p-4 rounded-lg bg-cyan-400/10">
-                  <Sparkles className="w-8 h-8 text-cyan-400" />
-                </div>
-              </div>
-              <h4 className="text-xl font-bold text-cyan-400">ذكاء اصطناعي</h4>
-              <p className="text-slate-300">
-                أسئلة جديدة ومتنوعة يتم توليدها تلقائياً بواسطة الذكاء الاصطناعي
-              </p>
-            </div>
-          </Card>
-
-          {/* ميزة 6 */}
-          <Card className="card-cosmic group hover:scale-105 transition-transform duration-300">
-            <div className="p-8 text-center space-y-4">
-              <div className="flex justify-center">
-                <div className="p-4 rounded-lg bg-purple-500/10">
-                  <Users className="w-8 h-8 text-purple-400" />
-                </div>
-              </div>
-              <h4 className="text-xl font-bold text-purple-400">دردشة صوتية</h4>
-              <p className="text-slate-300">
-                تحدث مع لاعبيك أثناء المباراة عبر الدردشة الصوتية المدمجة
-              </p>
-            </div>
-          </Card>
-        </div>
-      </section>
-
-      {/* قسم الأوضاع */}
-      <section className="container py-20">
-        <h3 className="text-4xl font-bold title-cosmic text-center mb-16">
-          أوضاع اللعب المتاحة
-        </h3>
-
-        <div className="grid md:grid-cols-3 gap-8">
-          {/* وضع السباق */}
-          <Card className="card-cosmic">
-            <div className="p-8 space-y-4">
-              <h4 className="text-2xl font-bold text-cyan-400">🏃 وضع السباق</h4>
-              <p className="text-slate-300">
-                سابق اللاعبين الآخرين للإجابة على الأسئلة بسرعة. الإجابة الأسرع والأصح تحصل على نقاط أكثر.
-              </p>
-              <ul className="space-y-2 text-slate-400 text-sm">
-                <li>✓ مكافأة السرعة</li>
-                <li>✓ تنافس مباشر</li>
-                <li>✓ نقاط فورية</li>
-              </ul>
-            </div>
-          </Card>
-
-          {/* وضع الجولات */}
-          <Card className="card-cosmic">
-            <div className="p-8 space-y-4">
-              <h4 className="text-2xl font-bold text-purple-400">🔄 وضع الجولات</h4>
-              <p className="text-slate-300">
-                لعب عدة جولات متتالية. كل جولة تحتوي على أسئلة جديدة. الفائز هو من يحصل على أعلى نقاط في النهاية.
-              </p>
-              <ul className="space-y-2 text-slate-400 text-sm">
-                <li>✓ جولات متعددة</li>
-                <li>✓ تراكم النقاط</li>
-                <li>✓ فرصة للعودة</li>
-              </ul>
-            </div>
-          </Card>
-
-          {/* وضع التحدي */}
-          <Card className="card-cosmic">
-            <div className="p-8 space-y-4">
-              <h4 className="text-2xl font-bold text-green-400">⚔️ وضع التحدي</h4>
-              <p className="text-slate-300">
-                تحدٍ مباشر بينك وبين لاعب آخر. من سيجيب على أسئلة أكثر بشكل صحيح؟ اختبر مهاراتك الحقيقية!
-              </p>
-              <ul className="space-y-2 text-slate-400 text-sm">
-                <li>✓ مواجهة 1 ضد 1</li>
-                <li>✓ تحدٍ شخصي</li>
-                <li>✓ نتيجة حاسمة</li>
-              </ul>
-            </div>
-          </Card>
-        </div>
-      </section>
-
-      {/* قسم الدعوة للعمل */}
-      <section className="container py-20">
-        <div className="card-cosmic p-12 text-center space-y-8">
-          <h3 className="text-4xl font-bold title-cosmic">
-            هل أنت مستعد للتحدي؟
-          </h3>
-          <p className="text-xl text-slate-300 max-w-2xl mx-auto">
-            انضم إلى مجتمعنا الآن وابدأ رحلتك نحو الاحتراف في الثقافة والمعرفة العامة
-          </p>
-          {isAuthenticated ? (
-            <Button
-              className="btn-cosmic text-lg py-6 px-12"
-              onClick={() => navigate("/create-room")}
-            >
-              ابدأ اللعب الآن
-            </Button>
           ) : (
-            <Button
-              className="btn-cosmic text-lg py-6 px-12"
-              onClick={() => (window.location.href = getLoginUrl())}
+            <a
+              href={getLoginUrl()}
+              className="btn-gold px-5 py-2 text-sm inline-block text-center"
             >
-              سجل الآن مجاناً
-            </Button>
+              تسجيل الدخول
+            </a>
           )}
         </div>
-      </section>
+      </nav>
 
-      {/* التذييل */}
-      <footer className="border-t border-cyan-400/30 backdrop-blur-sm mt-20">
-        <div className="container py-8 text-center text-slate-400">
-          <p>© 2026 منصة الألعاب الثقافية. جميع الحقوق محفوظة.</p>
+      {/* Hero */}
+      <main className="flex-1 flex flex-col items-center justify-center px-4 text-center relative z-10">
+        {/* Ornament */}
+        <div className="mb-4 flex items-center gap-4">
+          <div className="divider-gold w-24" />
+          <span className="text-gold text-2xl animate-spin-slow">✦</span>
+          <div className="divider-gold w-24" />
         </div>
+
+        <h1
+          className="text-5xl md:text-7xl font-black mb-3 leading-tight"
+          style={{ fontFamily: "Amiri, serif", color: "var(--gold-light)" }}
+        >
+          منارة الثقافة
+        </h1>
+        <p className="text-cream text-lg md:text-xl mb-2 max-w-lg">
+          منصة الألعاب الثقافية والتراثية العربية السودانية
+        </p>
+        <p className="text-cream-dark text-sm mb-8">
+          العب مع أصدقائك · تحدى العالم · أثبت معرفتك
+        </p>
+
+        {/* CTA */}
+        <div className="flex flex-col sm:flex-row gap-4 mb-12">
+          {user ? (
+            <>
+              <button
+                onClick={() => navigate("/lobby")}
+                className="btn-gold px-8 py-3 text-lg"
+              >
+                🎮 انضم للعب الآن
+              </button>
+              <button
+                onClick={() => navigate("/create")}
+                className="btn-outline-gold px-8 py-3 text-lg"
+              >
+                ➕ إنشاء غرفة
+              </button>
+            </>
+          ) : (
+            <a
+              href={getLoginUrl()}
+              className="btn-gold px-10 py-4 text-xl inline-block"
+            >
+              ابدأ الآن مجاناً 🚀
+            </a>
+          )}
+        </div>
+
+        {/* Categories */}
+        <div className="mb-12 w-full max-w-3xl">
+          <p className="text-gold mb-4 text-sm font-semibold">فئات الألعاب</p>
+          <div className="grid grid-cols-4 md:grid-cols-8 gap-3">
+            {GAME_CATEGORIES.map(cat => (
+              <div
+                key={cat.id}
+                className="card-islamic p-3 flex flex-col items-center gap-1 hover:border-gold cursor-pointer transition-all"
+                style={{ borderColor: `${cat.color}33` }}
+              >
+                <span className="text-2xl">{cat.icon}</span>
+                <span className="text-xs text-cream-dark text-center leading-tight">
+                  {cat.label}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Modes */}
+        <div className="w-full max-w-2xl mb-12">
+          <p className="text-gold mb-4 text-sm font-semibold">أوضاع اللعب</p>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            {GAME_MODES.map(mode => (
+              <div key={mode.id} className="card-islamic p-5 text-center">
+                <div className="text-3xl mb-2">{mode.icon}</div>
+                <div className="text-gold font-bold mb-1">{mode.label}</div>
+                <div className="text-cream-dark text-xs">{mode.description}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Stats */}
+        <div className="flex gap-8 text-center">
+          {[
+            { value: "8+", label: "فئات ثقافية" },
+            { value: "100+", label: "سؤال متنوع" },
+            { value: "8", label: "لاعبين في الغرفة" },
+          ].map(stat => (
+            <div key={stat.label}>
+              <div className="text-gold text-2xl font-black">{stat.value}</div>
+              <div className="text-cream-dark text-xs">{stat.label}</div>
+            </div>
+          ))}
+        </div>
+
+        <div className="mt-8 flex items-center gap-4">
+          <div className="divider-gold w-24" />
+          <span className="text-gold text-xl">☪</span>
+          <div className="divider-gold w-24" />
+        </div>
+      </main>
+
+      {/* Footer */}
+      <footer className="relative z-10 text-center py-4 text-cream-dark text-xs">
+        منارة الثقافة · ألعاب عربية سودانية أصيلة
       </footer>
     </div>
   );

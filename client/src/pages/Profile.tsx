@@ -1,232 +1,122 @@
-import { useAuth } from "@/_core/hooks/useAuth";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { useLocation } from "wouter";
+import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
-import { ArrowRight, Trophy, TrendingUp, Target, Award } from "lucide-react";
+import { getLoginUrl } from "@/const";
 
 export default function Profile() {
-  const { user, isAuthenticated, logout } = useAuth();
   const [, navigate] = useLocation();
-
-  const statsQuery = trpc.profile.getStats.useQuery(undefined, {
-    enabled: isAuthenticated,
+  const { user, logout, loading } = useAuth({ redirectOnUnauthenticated: true });
+  const { data: profile, isLoading } = trpc.profile.getMyProfile.useQuery(undefined, {
+    enabled: !!user,
   });
 
-  if (!isAuthenticated) {
+  const winRate = profile && profile.totalGames > 0
+    ? Math.round((profile.totalWins / profile.totalGames) * 100)
+    : 0;
+
+  if (loading || isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center px-4">
-        <Card className="card-cosmic p-6 md:p-8 text-center max-w-md w-full">
-          <p className="text-lg md:text-xl text-slate-300 mb-4">يجب تسجيل الدخول</p>
-          <Button className="btn-cosmic w-full" onClick={() => navigate("/")}>
-            العودة
-          </Button>
-        </Card>
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="text-center">
+          <div className="text-4xl animate-float mb-4">🕌</div>
+          <div className="text-gold">جاري التحميل...</div>
+        </div>
       </div>
     );
   }
 
-  const stats = statsQuery.data;
-
   return (
-    <div className="min-h-screen relative z-10">
-      {/* الشريط العلوي */}
-      <header className="border-b border-cyan-400/30 backdrop-blur-sm sticky top-0 z-40">
-        <div className="container flex items-center justify-between py-3 md:py-4">
-          <div className="flex items-center gap-2 md:gap-4 min-w-0">
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => navigate("/")}
-              className="text-cyan-400 hover:bg-cyan-400/10 flex-shrink-0"
-            >
-              <ArrowRight className="w-5 md:w-6 h-5 md:h-6" />
-            </Button>
-            <h1 className="text-lg md:text-2xl font-bold title-cosmic truncate">ملفي</h1>
+    <div className="min-h-screen flex flex-col">
+      <nav className="flex items-center justify-between px-6 py-4 border-b" style={{ borderColor: "var(--border)" }}>
+        <button onClick={() => navigate("/")} className="text-gold hover:opacity-80 text-sm flex items-center gap-1">
+          <span>→</span> الرئيسية
+        </button>
+        <span className="text-gold font-bold" style={{ fontFamily: "Amiri, serif" }}>👤 الملف الشخصي</span>
+        <button onClick={() => navigate("/lobby")} className="btn-gold px-4 py-2 text-sm">
+          العب الآن
+        </button>
+      </nav>
+
+      <div className="max-w-xl mx-auto w-full px-4 py-8">
+        {/* Avatar + Name */}
+        <div className="text-center mb-8 animate-fade-in-up">
+          <div className="relative inline-block mb-4">
+            <div className="text-8xl animate-float">{(user as any)?.avatar ?? "🦁"}</div>
+            <div className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-green-500 border-2" style={{ borderColor: "var(--navy)" }} />
           </div>
-          <Button
-            className="btn-secondary text-xs md:text-sm"
-            onClick={() => {
-              logout();
-              navigate("/");
-            }}
+          <h1 className="text-2xl font-black text-cream-light mb-1">{(user as any)?.name}</h1>
+          {(user as any)?.email && (
+            <p className="text-cream-dark text-sm">{(user as any).email}</p>
+          )}
+        </div>
+
+        {/* Stats Grid */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6 animate-fade-in-up" style={{ animationDelay: "0.1s" }}>
+          {[
+            { label: "نقاط", value: profile?.totalScore ?? 0, icon: "⭐" },
+            { label: "انتصارات", value: profile?.totalWins ?? 0, icon: "🏆" },
+            { label: "ألعاب", value: profile?.totalGames ?? 0, icon: "🎮" },
+            { label: "نسبة الفوز", value: `${winRate}%`, icon: "📈" },
+          ].map(stat => (
+            <div key={stat.label} className="card-islamic p-4 text-center">
+              <div className="text-2xl mb-1">{stat.icon}</div>
+              <div className="text-gold font-black text-xl">{stat.value}</div>
+              <div className="text-cream-dark text-xs">{stat.label}</div>
+            </div>
+          ))}
+        </div>
+
+        {/* Progress */}
+        {profile && profile.totalGames > 0 && (
+          <div className="card-islamic p-5 mb-6 animate-fade-in-up" style={{ animationDelay: "0.2s" }}>
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-cream text-sm font-semibold">نسبة الفوز</span>
+              <span className="text-gold font-bold">{winRate}%</span>
+            </div>
+            <div className="h-3 rounded-full" style={{ background: "var(--navy)" }}>
+              <div
+                className="h-3 rounded-full transition-all duration-1000"
+                style={{
+                  width: `${winRate}%`,
+                  background: winRate >= 70 ? "var(--green-light)" : winRate >= 40 ? "var(--gold)" : "var(--red-err)",
+                }}
+              />
+            </div>
+            <div className="flex justify-between mt-1 text-xs text-cream-dark">
+              <span>0%</span><span>50%</span><span>100%</span>
+            </div>
+          </div>
+        )}
+
+        {/* Achievement Badges */}
+        <div className="card-islamic p-5 mb-6 animate-fade-in-up" style={{ animationDelay: "0.3s" }}>
+          <h3 className="text-gold font-bold mb-3 text-sm">الإنجازات</h3>
+          <div className="flex flex-wrap gap-2">
+            {(profile?.totalGames ?? 0) >= 1 && <span className="badge-gold">🎮 أول لعبة</span>}
+            {(profile?.totalWins ?? 0) >= 1 && <span className="badge-gold">🏆 أول انتصار</span>}
+            {(profile?.totalGames ?? 0) >= 10 && <span className="badge-gold">⚡ لاعب نشيط</span>}
+            {winRate >= 70 && <span className="badge-gold">👑 بطل</span>}
+            {(profile?.totalScore ?? 0) >= 1000 && <span className="badge-gold">⭐ ألف نقطة</span>}
+            {(profile?.totalGames ?? 0) === 0 && (
+              <span className="text-cream-dark text-xs">العب ألعابك الأولى لكسب الإنجازات!</span>
+            )}
+          </div>
+        </div>
+
+        {/* Actions */}
+        <div className="flex flex-col gap-3 animate-fade-in-up" style={{ animationDelay: "0.4s" }}>
+          <button onClick={() => navigate("/lobby")} className="btn-green py-3 text-base">
+            🎮 ابدأ لعبة جديدة
+          </button>
+          <button onClick={() => navigate("/leaderboard")} className="btn-outline-gold py-3 text-base">
+            🏆 لوحة المتصدرين
+          </button>
+          <button
+            onClick={async () => { await logout(); navigate("/"); }}
+            className="py-3 text-sm text-red-400 hover:text-red-300 transition-colors"
           >
-            خروج
-          </Button>
-        </div>
-      </header>
-
-      <div className="container py-8 md:py-12">
-        {/* معلومات المستخدم */}
-        <div className="mb-8 md:mb-12">
-          <Card className="card-cosmic p-6 md:p-8">
-            <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-              <div className="space-y-2">
-                <h2 className="text-2xl md:text-3xl font-bold text-white">{user?.name}</h2>
-                <p className="text-xs md:text-sm text-slate-400">{user?.email}</p>
-              </div>
-              <div className="text-right">
-                <div className="text-3xl md:text-5xl font-bold title-cosmic">
-                  {stats?.leaderboardRank || "—"}
-                </div>
-                <div className="text-xs md:text-sm text-slate-400">ترتيب</div>
-              </div>
-            </div>
-          </Card>
-        </div>
-
-        {/* الإحصائيات الرئيسية */}
-        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6 mb-8 md:mb-12">
-          {/* الفوز */}
-          <Card className="card-cosmic p-6">
-            <div className="flex items-center justify-between mb-4">
-              <Trophy className="w-8 h-8 text-green-400" />
-              <span className="text-sm text-slate-400">فوز</span>
-            </div>
-            <div className="text-4xl font-bold text-green-400">
-              {stats?.totalWins || 0}
-            </div>
-            <p className="text-sm text-slate-400 mt-2">مباراة فائزة</p>
-          </Card>
-
-          {/* الخسارة */}
-          <Card className="card-cosmic p-6">
-            <div className="flex items-center justify-between mb-4">
-              <Target className="w-8 h-8 text-red-400" />
-              <span className="text-sm text-slate-400">خسارة</span>
-            </div>
-            <div className="text-4xl font-bold text-red-400">
-              {stats?.totalLosses || 0}
-            </div>
-            <p className="text-sm text-slate-400 mt-2">مباراة خاسرة</p>
-          </Card>
-
-          {/* النقاط */}
-          <Card className="card-cosmic p-6">
-            <div className="flex items-center justify-between mb-4">
-              <Award className="w-8 h-8 text-cyan-400" />
-              <span className="text-sm text-slate-400">نقاط</span>
-            </div>
-            <div className="text-4xl font-bold text-cyan-400">
-              {stats?.totalScore || 0}
-            </div>
-            <p className="text-sm text-slate-400 mt-2">إجمالي النقاط</p>
-          </Card>
-
-          {/* معدل الفوز */}
-          <Card className="card-cosmic p-6">
-            <div className="flex items-center justify-between mb-4">
-              <TrendingUp className="w-8 h-8 text-purple-400" />
-              <span className="text-sm text-slate-400">معدل</span>
-            </div>
-            <div className="text-4xl font-bold text-purple-400">
-              {stats?.winRate || "0"}%
-            </div>
-            <p className="text-sm text-slate-400 mt-2">معدل الفوز</p>
-          </Card>
-        </div>
-
-        {/* الإحصائيات التفصيلية */}
-        <div className="grid lg:grid-cols-2 gap-8">
-          {/* ملخص الأداء */}
-          <Card className="card-cosmic p-8">
-            <h3 className="text-2xl font-bold text-cyan-400 mb-6">ملخص الأداء</h3>
-            <div className="space-y-4">
-              <div className="flex justify-between items-center">
-                <span className="text-slate-300">إجمالي المباريات</span>
-                <span className="font-bold text-white">
-                  {(stats?.totalWins || 0) + (stats?.totalLosses || 0)}
-                </span>
-              </div>
-              <div className="divider-cosmic"></div>
-              <div className="flex justify-between items-center">
-                <span className="text-slate-300">المباريات الفائزة</span>
-                <span className="font-bold text-green-400">{stats?.totalWins || 0}</span>
-              </div>
-              <div className="divider-cosmic"></div>
-              <div className="flex justify-between items-center">
-                <span className="text-slate-300">المباريات الخاسرة</span>
-                <span className="font-bold text-red-400">{stats?.totalLosses || 0}</span>
-              </div>
-              <div className="divider-cosmic"></div>
-              <div className="flex justify-between items-center">
-                <span className="text-slate-300">إجمالي النقاط</span>
-                <span className="font-bold text-cyan-400">{stats?.totalScore || 0}</span>
-              </div>
-            </div>
-          </Card>
-
-          {/* الإنجازات */}
-          <Card className="card-cosmic p-8">
-            <h3 className="text-2xl font-bold text-purple-400 mb-6">الإنجازات</h3>
-            <div className="space-y-4">
-              {/* إنجاز 1 */}
-              <div className="p-4 bg-slate-800/50 rounded-lg">
-                <div className="flex items-center gap-3 mb-2">
-                  <Trophy className="w-6 h-6 text-yellow-400" />
-                  <span className="font-bold text-white">البداية</span>
-                </div>
-                <p className="text-sm text-slate-400">
-                  لعب أول مباراة
-                </p>
-              </div>
-
-              {/* إنجاز 2 */}
-              {(stats?.totalWins || 0) >= 1 && (
-                <div className="p-4 bg-slate-800/50 rounded-lg">
-                  <div className="flex items-center gap-3 mb-2">
-                    <Trophy className="w-6 h-6 text-green-400" />
-                    <span className="font-bold text-white">الفائز الأول</span>
-                  </div>
-                  <p className="text-sm text-slate-400">
-                    فوز في أول مباراة
-                  </p>
-                </div>
-              )}
-
-              {/* إنجاز 3 */}
-              {(stats?.totalScore || 0) >= 1000 && (
-                <div className="p-4 bg-slate-800/50 rounded-lg">
-                  <div className="flex items-center gap-3 mb-2">
-                    <Trophy className="w-6 h-6 text-cyan-400" />
-                    <span className="font-bold text-white">خبير ثقافي</span>
-                  </div>
-                  <p className="text-sm text-slate-400">
-                    تجميع 1000 نقطة
-                  </p>
-                </div>
-              )}
-
-              {/* إنجاز 4 */}
-              {(stats?.totalWins || 0) >= 10 && (
-                <div className="p-4 bg-slate-800/50 rounded-lg">
-                  <div className="flex items-center gap-3 mb-2">
-                    <Trophy className="w-6 h-6 text-purple-400" />
-                    <span className="font-bold text-white">الأسطورة</span>
-                  </div>
-                  <p className="text-sm text-slate-400">
-                    فوز في 10 مباريات
-                  </p>
-                </div>
-              )}
-            </div>
-          </Card>
-        </div>
-
-        {/* الأزرار */}
-        <div className="mt-12 flex gap-4 justify-center">
-          <Button
-            className="btn-cosmic text-lg py-6 px-12"
-            onClick={() => navigate("/create-room")}
-          >
-            إنشاء غرفة جديدة
-          </Button>
-          <Button
-            className="btn-secondary text-lg py-6 px-12"
-            onClick={() => navigate("/leaderboard")}
-          >
-            لوحة المتصدرين
-          </Button>
+            تسجيل الخروج
+          </button>
         </div>
       </div>
     </div>

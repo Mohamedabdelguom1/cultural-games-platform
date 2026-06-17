@@ -1,346 +1,320 @@
-import { eq, desc, and, gte, lte } from "drizzle-orm";
+import { eq, desc, and, isNull, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { InsertUser, users, gameRooms, roomPlayers, questions, answers, gameResults, leaderboard, chatMessages, voiceSessions, roundQuestions } from "../drizzle/schema";
-import { ENV } from './_core/env';
+import { nanoid } from "nanoid";
+import {
+  users,
+  gameRooms,
+  roomPlayers,
+  questions,
+  answers,
+  chatMessages,
+  gameResults,
+  type InsertUser,
+  type InsertAnswer,
+} from "../drizzle/schema";
+import type { GameCategory, GameMode } from "../shared/types";
 
-let _db: ReturnType<typeof drizzle> | null = null;
+// ==================== DB CONNECTION ====================
 
-// Lazily create the drizzle instance so local tooling can run without a DB.
-export async function getDb() {
+type DrizzleDb = ReturnType<typeof drizzle>;
+let _db: DrizzleDb | null = null;
+
+export async function getDb(): Promise<DrizzleDb | null> {
   if (!_db && process.env.DATABASE_URL) {
     try {
       _db = drizzle(process.env.DATABASE_URL);
-    } catch (error) {
-      console.warn("[Database] Failed to connect:", error);
-      _db = null;
+    } catch (err) {
+      console.warn("[Database] Failed to connect:", err);
     }
   }
   return _db;
 }
 
-export async function upsertUser(user: InsertUser): Promise<void> {
-  if (!user.openId) {
-    throw new Error("User openId is required for upsert");
-  }
-
-  const db = await getDb();
-  if (!db) {
-    console.warn("[Database] Cannot upsert user: database not available");
-    return;
-  }
-
-  try {
-    const values: InsertUser = {
-      openId: user.openId,
-    };
-    const updateSet: Record<string, unknown> = {};
-
-    const textFields = ["name", "email", "loginMethod"] as const;
-    type TextField = (typeof textFields)[number];
-
-    const assignNullable = (field: TextField) => {
-      const value = user[field];
-      if (value === undefined) return;
-      const normalized = value ?? null;
-      values[field] = normalized;
-      updateSet[field] = normalized;
-    };
-
-    textFields.forEach(assignNullable);
-
-    if (user.lastSignedIn !== undefined) {
-      values.lastSignedIn = user.lastSignedIn;
-      updateSet.lastSignedIn = user.lastSignedIn;
-    }
-    if (user.role !== undefined) {
-      values.role = user.role;
-      updateSet.role = user.role;
-    } else if (user.openId === ENV.ownerOpenId) {
-      values.role = 'admin';
-      updateSet.role = 'admin';
-    }
-
-    if (!values.lastSignedIn) {
-      values.lastSignedIn = new Date();
-    }
-
-    if (Object.keys(updateSet).length === 0) {
-      updateSet.lastSignedIn = new Date();
-    }
-
-    await db.insert(users).values(values).onDuplicateKeyUpdate({
-      set: updateSet,
-    });
-  } catch (error) {
-    console.error("[Database] Failed to upsert user:", error);
-    throw error;
-  }
-}
+// ==================== USERS ====================
 
 export async function getUserByOpenId(openId: string) {
   const db = await getDb();
-  if (!db) {
-    console.warn("[Database] Cannot get user: database not available");
-    return undefined;
+  if (!db) return null;
+  const [user] = await db.select().from(users).where(eq(users.openId, openId));
+  return user ?? null;
+}
+
+export async function getUserById(id: number) {
+  const db = await getDb();
+  if (!db) return null;
+  const [user] = await db.select().from(users).where(eq(users.id, id));
+  return user ?? null;
+}
+
+export async function upsertUser(data: InsertUser) {
+  const db = await getDb();
+  if (!db) return null;
+
+  const [existing] = await db.select().from(users).where(eq(users.openId, data.openId));
+
+  if (existing) {
+    await db
+      .update(users)
+      .set({ lastSignedIn: new Date(), name: data.name ?? existing.name, email: data.email ?? existing.email })
+      .where(eq(users.id, existing.id));
+    return existing;
   }
 
-  const result = await db.select().from(users).where(eq(users.openId, openId)).limit(1);
+  const AVATARS = ["🦁", "🐯", "🦊", "🐺", "🦅", "🦉", "🐉", "🦋", "⚡", "🌙"];
+  const avatar = AVATARS[Math.floor(Math.random() * AVATARS.length)];
 
-  return result.length > 0 ? result[0] : undefined;
+  await db.insert(users).values({ ...data, avatar });
+  const [user] = await db.select().from(users).where(eq(users.openId, data.openId));
+  return user ?? null;
 }
 
-// ============ Game Rooms ============
+export async function getUserStats(userId: number) {
+  const db = await getDb();
+  if (!db) return null;
+  const [user] = await db.select().from(users).where(eq(users.id, userId));
+  return user ?? null;
+}
 
-export async function createGameRoom(data: {
-  roomCode: string;
-  roomName: string;
-  creatorId: number;
-  gameMode: "race" | "rounds" | "challenge";
-  maxPlayers: number;
-  category: string;
-  questionCount: number;
-}) {
+// ==================== ROOMS ====================
+
+export async function createRoom(
+  hostId: number,
+  data: {
+    name: string;
+    mode: GameMode;
+    category: GameCategory;
+    maxPlayers: number;
+    questionCount: number;
+  }
+) {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
 
-  const result = await db.insert(gameRooms).values(data);
-  return result;
+  const code = nanoid(6).toUpperCase();
+  await db.insert(gameRooms).values({ code, name: data.name, hostId, mode: data.mode, category: data.category, maxPlayers: data.maxPlayers, questionCount: data.questionCount });
+  const [room] = await db.select().from(gameRooms).where(eq(gameRooms.code, code));
+  return room!;
 }
 
-export async function getRoomByCode(roomCode: string) {
+export async function getRoomByCode(code: string) {
+  const db = await getDb();
+  if (!db) return null;
+  const [room] = await db.select().from(gameRooms).where(eq(gameRooms.code, code.toUpperCase()));
+  return room ?? null;
+}
+
+export async function getRoomById(id: number) {
+  const db = await getDb();
+  if (!db) return null;
+  const [room] = await db.select().from(gameRooms).where(eq(gameRooms.id, id));
+  return room ?? null;
+}
+
+export async function getActiveRooms() {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(gameRooms).where(eq(gameRooms.status, "waiting")).orderBy(desc(gameRooms.createdAt)).limit(20);
+}
+
+export async function updateRoomStatus(roomId: number, status: "waiting" | "starting" | "playing" | "finished") {
+  const db = await getDb();
+  if (!db) return;
+  await db.update(gameRooms).set({ status, ...(status === "finished" ? { finishedAt: new Date() } : {}) }).where(eq(gameRooms.id, roomId));
+}
+
+export async function updateRoomRound(roomId: number, round: number) {
+  const db = await getDb();
+  if (!db) return;
+  await db.update(gameRooms).set({ currentRound: round }).where(eq(gameRooms.id, roomId));
+}
+
+// ==================== ROOM PLAYERS ====================
+
+export async function joinRoom(roomId: number, userId: number, isHost = false) {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
 
-  const result = await db.select().from(gameRooms).where(eq(gameRooms.roomCode, roomCode)).limit(1);
-  return result.length > 0 ? result[0] : null;
+  const [existing] = await db.select().from(roomPlayers).where(and(eq(roomPlayers.roomId, roomId), eq(roomPlayers.userId, userId)));
+
+  if (existing) {
+    if (existing.leftAt) {
+      await db.update(roomPlayers).set({ leftAt: null, score: 0, streak: 0, correctAnswers: 0, wrongAnswers: 0 }).where(eq(roomPlayers.id, existing.id));
+    }
+    return existing;
+  }
+
+  await db.insert(roomPlayers).values({ roomId, userId, isHost, isReady: isHost });
+  const [player] = await db.select().from(roomPlayers).where(and(eq(roomPlayers.roomId, roomId), eq(roomPlayers.userId, userId)));
+  return player!;
 }
 
-export async function getRoomById(roomId: number) {
+export async function leaveRoom(roomId: number, userId: number) {
   const db = await getDb();
-  if (!db) throw new Error("Database not available");
-
-  const result = await db.select().from(gameRooms).where(eq(gameRooms.id, roomId)).limit(1);
-  return result.length > 0 ? result[0] : null;
+  if (!db) return;
+  await db.update(roomPlayers).set({ leftAt: new Date() }).where(and(eq(roomPlayers.roomId, roomId), eq(roomPlayers.userId, userId)));
 }
 
-export async function updateRoomStatus(roomId: number, status: "waiting" | "playing" | "finished") {
+export async function setPlayerReady(roomId: number, userId: number, ready: boolean) {
   const db = await getDb();
-  if (!db) throw new Error("Database not available");
-
-  return await db.update(gameRooms).set({ status }).where(eq(gameRooms.id, roomId));
+  if (!db) return;
+  await db.update(roomPlayers).set({ isReady: ready }).where(and(eq(roomPlayers.roomId, roomId), eq(roomPlayers.userId, userId)));
 }
 
-export async function updateRoomPlayerCount(roomId: number, count: number) {
+export async function getActivePlayers(roomId: number) {
   const db = await getDb();
-  if (!db) throw new Error("Database not available");
-
-  return await db.update(gameRooms).set({ currentPlayers: count }).where(eq(gameRooms.id, roomId));
+  if (!db) return [];
+  return db.select().from(roomPlayers).where(and(eq(roomPlayers.roomId, roomId), isNull(roomPlayers.leftAt)));
 }
 
-// ============ Room Players ============
-
-export async function addPlayerToRoom(roomId: number, userId: number) {
+export async function updatePlayerScore(roomId: number, userId: number, pointsEarned: number, isCorrect: boolean) {
   const db = await getDb();
-  if (!db) throw new Error("Database not available");
+  if (!db) return;
 
-  return await db.insert(roomPlayers).values({ roomId, userId });
+  const [player] = await db.select().from(roomPlayers).where(and(eq(roomPlayers.roomId, roomId), eq(roomPlayers.userId, userId)));
+  if (!player) return;
+
+  const newStreak = isCorrect ? player.streak + 1 : 0;
+  await db.update(roomPlayers).set({
+    score: player.score + pointsEarned,
+    streak: newStreak,
+    correctAnswers: isCorrect ? player.correctAnswers + 1 : player.correctAnswers,
+    wrongAnswers: !isCorrect ? player.wrongAnswers + 1 : player.wrongAnswers,
+  }).where(and(eq(roomPlayers.roomId, roomId), eq(roomPlayers.userId, userId)));
 }
 
-export async function getRoomPlayers(roomId: number) {
-  const db = await getDb();
-  if (!db) throw new Error("Database not available");
+// ==================== QUESTIONS ====================
 
-  return await db.select().from(roomPlayers).where(eq(roomPlayers.roomId, roomId));
+const SEED_QUESTIONS = [
+  // الثقافة السودانية
+  { category: "sudanese", text: "ما هي عاصمة السودان؟", options: ["الخرطوم", "أم درمان", "بورتسودان", "كسلا"], correctIndex: 0, difficulty: "easy" as const },
+  { category: "sudanese", text: "ما هو النهر الذي يمر عبر السودان ويصب في البحر المتوسط؟", options: ["نهر النيل", "نهر الكونغو", "نهر الزمبيزي", "نهر النيجر"], correctIndex: 0, difficulty: "easy" as const },
+  { category: "sudanese", text: "أين تقع أهرامات مروي السودانية؟", options: ["ولاية نهر النيل", "الخرطوم", "دارفور", "كردفان"], correctIndex: 0, difficulty: "medium" as const },
+  { category: "sudanese", text: "ما هي اللغة الرسمية للسودان؟", options: ["العربية", "الإنجليزية", "الفرنسية", "السواحيلية"], correctIndex: 0, difficulty: "easy" as const },
+  { category: "sudanese", text: "متى نالت السودان استقلالها؟", options: ["1956", "1960", "1948", "1962"], correctIndex: 0, difficulty: "medium" as const },
+  { category: "sudanese", text: "ما هو النبات الشهير الذي ينتج الصمغ العربي في السودان؟", options: ["الهشاب", "القطن", "النخيل", "البرسيم"], correctIndex: 0, difficulty: "medium" as const },
+  { category: "sudanese", text: "ما اسم المدينة عند التقاء النيل الأبيض والنيل الأزرق؟", options: ["الخرطوم", "أم درمان", "شندي", "عطبرة"], correctIndex: 0, difficulty: "medium" as const },
+  { category: "sudanese", text: "ما هي أشهر رياضة شعبية في السودان؟", options: ["المصارعة النوبية", "كرة القدم", "كرة السلة", "التنس"], correctIndex: 0, difficulty: "easy" as const },
+  { category: "sudanese", text: "ما هو الطبق الوطني الشهير في السودان؟", options: ["الفول السوداني", "الكسرة", "العصيدة", "الملاح"], correctIndex: 2, difficulty: "medium" as const },
+  { category: "sudanese", text: "أي مدينة سودانية تُعرف بـ 'عروس البحر الأحمر'؟", options: ["بورتسودان", "سواكن", "هيا", "طوكر"], correctIndex: 1, difficulty: "hard" as const },
+
+  // الثقافة الإسلامية
+  { category: "islamic", text: "كم عدد أركان الإسلام؟", options: ["خمسة", "أربعة", "ستة", "سبعة"], correctIndex: 0, difficulty: "easy" as const },
+  { category: "islamic", text: "في أي مدينة وُلد النبي محمد ﷺ؟", options: ["مكة المكرمة", "المدينة المنورة", "الطائف", "جدة"], correctIndex: 0, difficulty: "easy" as const },
+  { category: "islamic", text: "ما هو أول ما نزل من القرآن الكريم؟", options: ["اقرأ باسم ربك", "الحمد لله رب العالمين", "بسم الله الرحمن الرحيم", "قل هو الله أحد"], correctIndex: 0, difficulty: "medium" as const },
+  { category: "islamic", text: "كم سنة استغرق نزول القرآن الكريم؟", options: ["23 سنة", "20 سنة", "30 سنة", "15 سنة"], correctIndex: 0, difficulty: "medium" as const },
+  { category: "islamic", text: "ما هي أطول سورة في القرآن الكريم؟", options: ["سورة البقرة", "سورة آل عمران", "سورة النساء", "سورة المائدة"], correctIndex: 0, difficulty: "easy" as const },
+
+  // القرآن الكريم
+  { category: "quran", text: "كم عدد سور القرآن الكريم؟", options: ["114 سورة", "110 سور", "120 سورة", "100 سورة"], correctIndex: 0, difficulty: "easy" as const },
+  { category: "quran", text: "ما هي أقصر سورة في القرآن؟", options: ["سورة الكوثر", "سورة العصر", "سورة الإخلاص", "سورة الناس"], correctIndex: 0, difficulty: "easy" as const },
+  { category: "quran", text: "كم عدد أجزاء القرآن الكريم؟", options: ["30 جزءاً", "25 جزءاً", "28 جزءاً", "32 جزءاً"], correctIndex: 0, difficulty: "easy" as const },
+  { category: "quran", text: "ما هي السورة التي لا تبدأ بالبسملة؟", options: ["سورة التوبة", "سورة الفاتحة", "سورة البقرة", "سورة النمل"], correctIndex: 0, difficulty: "medium" as const },
+
+  // التاريخ العربي
+  { category: "history", text: "من هو أول خليفة في الإسلام؟", options: ["أبو بكر الصديق", "عمر بن الخطاب", "علي بن أبي طالب", "عثمان بن عفان"], correctIndex: 0, difficulty: "easy" as const },
+  { category: "history", text: "في أي سنة فُتحت مكة المكرمة؟", options: ["8 هجرية", "6 هجرية", "10 هجرية", "5 هجرية"], correctIndex: 0, difficulty: "medium" as const },
+  { category: "history", text: "أين كانت عاصمة الدولة الأموية؟", options: ["دمشق", "بغداد", "القاهرة", "قرطبة"], correctIndex: 0, difficulty: "easy" as const },
+  { category: "history", text: "من أسس مدينة بغداد؟", options: ["المنصور", "هارون الرشيد", "المأمون", "المعتضد"], correctIndex: 0, difficulty: "medium" as const },
+
+  // الجغرافيا
+  { category: "geography", text: "ما هو أطول نهر في العالم؟", options: ["نهر النيل", "نهر الأمازون", "نهر المسيسيبي", "نهر اليانغتسي"], correctIndex: 0, difficulty: "easy" as const },
+  { category: "geography", text: "ما هي أكبر قارة في العالم؟", options: ["آسيا", "أفريقيا", "أمريكا", "أوروبا"], correctIndex: 0, difficulty: "easy" as const },
+  { category: "geography", text: "كم عدد الدول العربية؟", options: ["22 دولة", "20 دولة", "18 دولة", "25 دولة"], correctIndex: 0, difficulty: "medium" as const },
+  { category: "geography", text: "ما هو أعمق بحيرة في العالم؟", options: ["بحيرة بايكال", "بحيرة تيتيكاكا", "بحيرة فيكتوريا", "بحيرة سوبيريور"], correctIndex: 0, difficulty: "medium" as const },
+
+  // العلوم
+  { category: "science", text: "ما هو عنصر الرمز H في الجدول الدوري؟", options: ["الهيدروجين", "الهيليوم", "الهافنيوم", "الهولميوم"], correctIndex: 0, difficulty: "easy" as const },
+  { category: "science", text: "ما هي سرعة الضوء تقريباً؟", options: ["300,000 كم/ثانية", "150,000 كم/ثانية", "500,000 كم/ثانية", "1,000,000 كم/ثانية"], correctIndex: 0, difficulty: "medium" as const },
+  { category: "science", text: "من اكتشف قانون الجاذبية؟", options: ["إسحاق نيوتن", "ألبرت أينشتاين", "غاليليو", "كيبلر"], correctIndex: 0, difficulty: "easy" as const },
+  { category: "science", text: "كم عدد كروموسومات الإنسان الطبيعية؟", options: ["46", "23", "48", "44"], correctIndex: 0, difficulty: "medium" as const },
+
+  // الفنون والأدب
+  { category: "arts", text: "ما هو اللقب الشعري لأحمد بن الحسين؟", options: ["المتنبي", "أمير الشعراء", "شاعر العرب", "ملك القوافي"], correctIndex: 0, difficulty: "easy" as const },
+  { category: "arts", text: "من ألّف كتاب المقدمة الشهير؟", options: ["ابن خلدون", "ابن بطوطة", "ابن رشد", "ابن سينا"], correctIndex: 0, difficulty: "medium" as const },
+  { category: "arts", text: "ما هي رواية ألف ليلة وليلة؟", options: ["قصص شعبية عربية قديمة", "رواية كتبها شاعر واحد", "كتاب فلسفي", "قصائد شعرية"], correctIndex: 0, difficulty: "medium" as const },
+
+  // ثقافة عامة
+  { category: "general", text: "ما هو أكبر محيط في العالم؟", options: ["المحيط الهادئ", "المحيط الأطلسي", "المحيط الهندي", "المحيط المتجمد"], correctIndex: 0, difficulty: "easy" as const },
+  { category: "general", text: "كم عدد دول العالم تقريباً؟", options: ["195 دولة", "190 دولة", "200 دولة", "180 دولة"], correctIndex: 0, difficulty: "medium" as const },
+  { category: "general", text: "ما هي عاصمة الإمارات العربية المتحدة؟", options: ["أبوظبي", "دبي", "الشارقة", "عجمان"], correctIndex: 0, difficulty: "easy" as const },
+] as const;
+
+export async function seedQuestionsIfEmpty() {
+  const db = await getDb();
+  if (!db) return;
+  const [{ count }] = await db.select({ count: sql<number>`count(*)` }).from(questions);
+  if (count > 0) return;
+  await db.insert(questions).values(SEED_QUESTIONS.map(q => ({ ...q, options: [...q.options], isAiGenerated: false })));
+  console.log("[DB] Seeded questions");
 }
 
-export async function updatePlayerScore(roomPlayerId: number, score: number, correctAnswers: number, wrongAnswers: number) {
+export async function getQuestionsByCategory(category: string, limit: number) {
   const db = await getDb();
-  if (!db) throw new Error("Database not available");
-
-  return await db.update(roomPlayers).set({ score, correctAnswers, wrongAnswers }).where(eq(roomPlayers.id, roomPlayerId));
+  if (!db) return [];
+  return db.select().from(questions).where(eq(questions.category, category)).orderBy(sql`RAND()`).limit(limit);
 }
 
-export async function removePlayerFromRoom(roomId: number, userId: number) {
+export async function getRandomQuestions(limit: number) {
   const db = await getDb();
-  if (!db) throw new Error("Database not available");
-
-  return await db.update(roomPlayers).set({ leftAt: new Date() }).where(and(eq(roomPlayers.roomId, roomId), eq(roomPlayers.userId, userId)));
+  if (!db) return [];
+  return db.select().from(questions).orderBy(sql`RAND()`).limit(limit);
 }
 
-// ============ Questions ============
+// ==================== ANSWERS ====================
 
-export async function getQuestionsByCategory(category: string, limit: number = 10) {
+export async function recordAnswer(data: InsertAnswer) {
   const db = await getDb();
-  if (!db) throw new Error("Database not available");
-
-  return await db.select().from(questions).where(eq(questions.category, category)).limit(limit);
+  if (!db) return;
+  await db.insert(answers).values(data);
 }
 
-export async function addQuestion(data: {
-  category: string;
-  question: string;
-  options: string[];
-  correctAnswer: string;
-  difficulty: "easy" | "medium" | "hard";
-  isAIGenerated: boolean;
-}) {
-  const db = await getDb();
-  if (!db) throw new Error("Database not available");
+// ==================== RESULTS ====================
 
-  return await db.insert(questions).values({
-    ...data,
-    options: JSON.stringify(data.options),
-  });
+export async function saveGameResults(
+  roomId: number,
+  players: Array<{ userId: number; score: number; correctAnswers: number; wrongAnswers: number; rank: number }>
+) {
+  const db = await getDb();
+  if (!db || players.length === 0) return;
+
+  await db.insert(gameResults).values(
+    players.map(p => ({
+      roomId,
+      userId: p.userId,
+      finalScore: p.score,
+      rank: p.rank,
+      correctAnswers: p.correctAnswers,
+      wrongAnswers: p.wrongAnswers,
+    }))
+  );
+
+  for (const p of players) {
+    await db.update(users).set({
+      totalScore: sql`totalScore + ${p.score}`,
+      totalGames: sql`totalGames + 1`,
+      totalWins: p.rank === 1 ? sql`totalWins + 1` : sql`totalWins`,
+    }).where(eq(users.id, p.userId));
+  }
 }
 
-export async function getQuestionById(questionId: number) {
-  const db = await getDb();
-  if (!db) throw new Error("Database not available");
+// ==================== LEADERBOARD ====================
 
-  const result = await db.select().from(questions).where(eq(questions.id, questionId)).limit(1);
-  return result.length > 0 ? result[0] : null;
+export async function getLeaderboard(limit = 20) {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(users).orderBy(desc(users.totalScore)).limit(limit);
 }
 
-// ============ Answers ============
+// ==================== CHAT ====================
 
-export async function recordAnswer(data: {
-  roomId: number;
-  userId: number;
-  questionId: number;
-  selectedAnswer: string;
-  isCorrect: boolean;
-  timeSpent: number;
-  pointsEarned: number;
-}) {
+export async function saveMessage(roomId: number, userId: number, text: string) {
   const db = await getDb();
-  if (!db) throw new Error("Database not available");
-
-  return await db.insert(answers).values(data);
+  if (!db) return;
+  await db.insert(chatMessages).values({ roomId, userId, text });
 }
 
-export async function getPlayerAnswers(roomId: number, userId: number) {
+export async function getChatHistory(roomId: number) {
   const db = await getDb();
-  if (!db) throw new Error("Database not available");
-
-  return await db.select().from(answers).where(and(eq(answers.roomId, roomId), eq(answers.userId, userId)));
-}
-
-// ============ Game Results ============
-
-export async function saveGameResult(data: {
-  roomId: number;
-  userId: number;
-  finalScore: number;
-  rank: number;
-  totalCorrect: number;
-  totalWrong: number;
-  averageTime: string | number;
-}) {
-  const db = await getDb();
-  if (!db) throw new Error("Database not available");
-
-  return await db.insert(gameResults).values([{
-    ...data,
-    averageTime: typeof data.averageTime === 'number' ? data.averageTime.toString() : data.averageTime,
-  }] as any)
-}
-
-export async function getRoomResults(roomId: number) {
-  const db = await getDb();
-  if (!db) throw new Error("Database not available");
-
-  return await db.select().from(gameResults).where(eq(gameResults.roomId, roomId)).orderBy(gameResults.rank);
-}
-
-// ============ Leaderboard ============
-
-export async function updateLeaderboard(userId: number, totalScore: number, totalWins: number, totalLosses: number) {
-  const db = await getDb();
-  if (!db) throw new Error("Database not available");
-
-  const winRate = totalWins + totalLosses > 0 ? (totalWins / (totalWins + totalLosses)) * 100 : 0;
-
-  return await db.insert(leaderboard).values({
-    userId,
-    rank: 0, // سيتم تحديثه لاحقاً
-    totalScore,
-    totalWins,
-    winRate: winRate.toString() as any,
-  }).onDuplicateKeyUpdate({
-    set: {
-      totalScore,
-      totalWins,
-      winRate: winRate.toString() as any,
-    },
-  });
-}
-
-export async function getLeaderboard(limit: number = 100) {
-  const db = await getDb();
-  if (!db) throw new Error("Database not available");
-
-  return await db.select().from(leaderboard).orderBy(desc(leaderboard.totalScore)).limit(limit);
-}
-
-export async function getUserLeaderboardPosition(userId: number) {
-  const db = await getDb();
-  if (!db) throw new Error("Database not available");
-
-  const result = await db.select().from(leaderboard).where(eq(leaderboard.userId, userId)).limit(1);
-  return result.length > 0 ? result[0] : null;
-}
-
-// ============ Chat Messages ============
-
-export async function addChatMessage(roomId: number, userId: number, message: string) {
-  const db = await getDb();
-  if (!db) throw new Error("Database not available");
-
-  return await db.insert(chatMessages).values({ roomId, userId, message });
-}
-
-export async function getRoomChatMessages(roomId: number, limit: number = 50) {
-  const db = await getDb();
-  if (!db) throw new Error("Database not available");
-
-  return await db.select().from(chatMessages).where(eq(chatMessages.roomId, roomId)).orderBy(desc(chatMessages.createdAt)).limit(limit);
-}
-
-// ============ Voice Sessions ============
-
-export async function startVoiceSession(roomId: number, userId: number) {
-  const db = await getDb();
-  if (!db) throw new Error("Database not available");
-
-  return await db.insert(voiceSessions).values({ roomId, userId, isActive: true });
-}
-
-export async function endVoiceSession(roomId: number, userId: number) {
-  const db = await getDb();
-  if (!db) throw new Error("Database not available");
-
-  return await db.update(voiceSessions).set({ isActive: false, leftAt: new Date() }).where(and(eq(voiceSessions.roomId, roomId), eq(voiceSessions.userId, userId)));
-}
-
-export async function getActiveVoiceSessions(roomId: number) {
-  const db = await getDb();
-  if (!db) throw new Error("Database not available");
-
-  return await db.select().from(voiceSessions).where(and(eq(voiceSessions.roomId, roomId), eq(voiceSessions.isActive, true)));
-}
-
-// ============ Round Questions ============
-
-export async function addRoundQuestion(roomId: number, questionId: number, roundNumber: number) {
-  const db = await getDb();
-  if (!db) throw new Error("Database not available");
-
-  return await db.insert(roundQuestions).values({ roomId, questionId, roundNumber });
-}
-
-export async function getRoundQuestions(roomId: number, roundNumber: number) {
-  const db = await getDb();
-  if (!db) throw new Error("Database not available");
-
-  return await db.select().from(roundQuestions).where(and(eq(roundQuestions.roomId, roomId), eq(roundQuestions.roundNumber, roundNumber)));
+  if (!db) return [];
+  return db.select().from(chatMessages).where(eq(chatMessages.roomId, roomId)).orderBy(chatMessages.createdAt).limit(50);
 }

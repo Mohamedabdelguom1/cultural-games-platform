@@ -1,522 +1,287 @@
-@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
+@import "tailwindcss";
+@import "tw-animate-css";
 
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@custom-variant dark (&:is(.dark *));
 
-* {
+@import url("https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cairo:wght@300;400;600;700;900&display=swap");
+
+:root {
+  --gold: #c8a040;
+  --gold-light: #e4c060;
+  --gold-dark: #9a7a30;
+  --green: #1a6b3c;
+  --green-light: #2a9a58;
+  --green-dark: #0e4525;
+  --navy: #0d1224;
+  --navy-mid: #141830;
+  --navy-light: #1c2240;
+  --cream: #e8d9b8;
+  --cream-light: #f5eedd;
+  --cream-dark: #c8b898;
+  --red-err: #c0392b;
+
+  --bg-primary: var(--navy);
+  --bg-secondary: var(--navy-mid);
+  --bg-card: var(--navy-light);
+  --text-primary: var(--cream-light);
+  --text-secondary: var(--cream);
+  --text-muted: var(--cream-dark);
+  --border: rgba(200, 160, 64, 0.25);
+  --border-strong: rgba(200, 160, 64, 0.5);
+
+  --radius: 0.75rem;
+
+  font-family: "Cairo", system-ui, sans-serif;
   direction: rtl;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background-color: var(--navy);
+  color: var(--cream-light);
+  font-family: "Cairo", sans-serif;
+  direction: rtl;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: var(--navy-mid); }
+::-webkit-scrollbar-thumb { background: var(--gold-dark); border-radius: 3px; }
+
+.islamic-bg {
+  background-color: var(--navy);
+  background-image:
+    radial-gradient(ellipse at 20% 50%, rgba(26, 107, 60, 0.15) 0%, transparent 60%),
+    radial-gradient(ellipse at 80% 20%, rgba(74, 32, 112, 0.2) 0%, transparent 50%),
+    radial-gradient(ellipse at 60% 80%, rgba(200, 160, 64, 0.08) 0%, transparent 50%);
+}
+
+.islamic-pattern {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60' viewBox='0 0 60 60'%3E%3Cg fill='none' stroke='rgba(200,160,64,0.06)' stroke-width='0.8'%3E%3Cpath d='M30 0 L60 30 L30 60 L0 30 Z'/%3E%3Cpath d='M30 10 L50 30 L30 50 L10 30 Z'/%3E%3Cpath d='M15 15 L45 15 L45 45 L15 45 Z'/%3E%3Cpath d='M30 0 L30 60'/%3E%3Cpath d='M0 30 L60 30'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 60px 60px;
+}
+
+.card-islamic {
+  background: linear-gradient(135deg, var(--navy-light) 0%, var(--navy-mid) 100%);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.card-islamic:hover {
+  border-color: var(--border-strong);
+  box-shadow: 0 0 20px rgba(200, 160, 64, 0.1);
+  transition: all 0.3s ease;
+}
+
+.btn-gold {
+  background: linear-gradient(135deg, var(--gold-dark) 0%, var(--gold) 50%, var(--gold-light) 100%);
+  color: var(--navy);
+  font-weight: 700;
+  font-family: "Cairo", sans-serif;
+  border: none;
+  border-radius: calc(var(--radius) - 2px);
+  cursor: pointer;
+  transition: all 0.2s ease;
+  box-shadow: 0 4px 15px rgba(200, 160, 64, 0.3);
+}
+
+.btn-gold:hover { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(200, 160, 64, 0.45); filter: brightness(1.1); }
+.btn-gold:active { transform: translateY(0); }
+.btn-gold:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+.btn-outline-gold {
+  background: transparent;
+  color: var(--gold);
+  border: 1px solid var(--border-strong);
+  border-radius: calc(var(--radius) - 2px);
+  font-family: "Cairo", sans-serif;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btn-outline-gold:hover { background: rgba(200, 160, 64, 0.1); border-color: var(--gold); }
+
+.btn-green {
+  background: linear-gradient(135deg, var(--green-dark) 0%, var(--green) 100%);
+  color: white;
+  font-weight: 700;
+  font-family: "Cairo", sans-serif;
+  border: none;
+  border-radius: calc(var(--radius) - 2px);
+  cursor: pointer;
+  transition: all 0.2s ease;
+  box-shadow: 0 4px 15px rgba(26, 107, 60, 0.3);
+}
+
+.btn-green:hover { transform: translateY(-1px); filter: brightness(1.1); }
+
+.text-gold { color: var(--gold); }
+.text-gold-light { color: var(--gold-light); }
+.text-cream { color: var(--cream); }
+.text-green { color: var(--green-light); }
+
+.divider-gold {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--gold), transparent);
+  opacity: 0.4;
+}
+
+.badge-gold {
+  background: rgba(200, 160, 64, 0.15);
+  border: 1px solid rgba(200, 160, 64, 0.3);
+  color: var(--gold-light);
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 2px 10px;
+}
+
+.badge-green {
+  background: rgba(26, 107, 60, 0.2);
+  border: 1px solid rgba(42, 154, 88, 0.3);
+  color: var(--green-light);
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 2px 10px;
+}
+
+.answer-btn {
+  background: linear-gradient(135deg, var(--navy-light) 0%, var(--navy-mid) 100%);
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) - 2px);
+  color: var(--cream-light);
+  font-family: "Cairo", sans-serif;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
   text-align: right;
+  direction: rtl;
 }
 
-/* تصحيح الاتجاه للعناصر التي تحتاج LTR */
-code, pre, [dir="ltr"], .ltr {
-  direction: ltr;
-  text-align: left;
+.answer-btn:hover:not(:disabled) {
+  border-color: var(--gold);
+  background: linear-gradient(135deg, rgba(200, 160, 64, 0.1) 0%, var(--navy-light) 100%);
+  transform: translateX(-2px);
 }
 
-@layer base {
-  :root {
-    /* الألوان الكونية الأساسية */
-    --background: 15 23 42; /* Midnight Blue */
-    --foreground: 226 232 240; /* Slate-100 */
-    
-    /* الألوان الثانوية */
-    --card: 30 41 59; /* Slate-800 */
-    --card-foreground: 226 232 240;
-    
-    --popover: 30 41 59;
-    --popover-foreground: 226 232 240;
-    
-    --muted: 100 116 139; /* Slate-500 */
-    --muted-foreground: 226 232 240;
-    
-    --accent: 34 211 238; /* Cyan-400 */
-    --accent-foreground: 15 23 42;
-    
-    --destructive: 239 68 68; /* Red-500 */
-    --destructive-foreground: 226 232 240;
-    
-    --border: 71 85 105; /* Slate-700 */
-    --input: 30 41 59;
-    --ring: 34 211 238; /* Cyan Glow */
-    
-    /* الألوان الإضافية للنجوم والتأثيرات */
-    --primary: 168 85 247; /* Purple-500 */
-    --primary-foreground: 226 232 240;
-    
-    --secondary: 6 182 212; /* Cyan-500 */
-    --secondary-foreground: 15 23 42;
-    
-    --success: 34 197 94; /* Green-500 */
-    --warning: 251 146 60; /* Orange-500 */
-    
-    --radius: 0.5rem;
-  }
-
-  body {
-    font-family: 'Cairo', sans-serif;
-    color: rgb(226, 232, 240);
-    background: linear-gradient(135deg, rgb(15, 23, 42) 0%, rgb(30, 27, 75) 50%, rgb(15, 23, 42) 100%);
-    background-attachment: fixed;
-    position: relative;
-    overflow-x: hidden;
-  }
-
-  /* خلفية كونية متحركة مع نجوم */
-  body::before {
-    content: '';
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background-image: 
-      radial-gradient(2px 2px at 20px 30px, rgb(226, 232, 240), rgba(226, 232, 240, 0)),
-      radial-gradient(2px 2px at 60px 70px, rgb(226, 232, 240), rgba(226, 232, 240, 0)),
-      radial-gradient(1px 1px at 50px 50px, rgb(226, 232, 240), rgba(226, 232, 240, 0)),
-      radial-gradient(1px 1px at 130px 80px, rgb(226, 232, 240), rgba(226, 232, 240, 0)),
-      radial-gradient(2px 2px at 90px 10px, rgb(226, 232, 240), rgba(226, 232, 240, 0));
-    background-repeat: repeat;
-    background-size: 200px 200px;
-    animation: twinkle 5s infinite;
-    pointer-events: none;
-    z-index: 0;
-  }
-
-  /* سديم ناعم */
-  body::after {
-    content: '';
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background: radial-gradient(ellipse at 20% 50%, rgba(168, 85, 247, 0.1) 0%, transparent 50%),
-                radial-gradient(ellipse at 80% 80%, rgba(34, 211, 238, 0.1) 0%, transparent 50%);
-    pointer-events: none;
-    z-index: 0;
-  }
-
-  @keyframes twinkle {
-    0%, 100% { opacity: 0.3; }
-    50% { opacity: 1; }
-  }
-
-  html {
-    scroll-behavior: smooth;
-  }
-
-  h1, h2, h3, h4, h5, h6 {
-    font-family: 'Cairo', sans-serif;
-    font-weight: bold;
-    text-shadow: 0 0 20px rgba(34, 211, 238, 0.5);
-  }
-
-  button {
-    transition: all 0.2s;
-  }
-
-  button:active {
-    transform: scale(0.95);
-  }
+.answer-btn.correct {
+  border-color: #4ade80;
+  background: linear-gradient(135deg, rgba(26, 107, 60, 0.3) 0%, var(--navy-light) 100%);
+  color: #4ade80;
 }
 
-@layer components {
-  .container {
-    margin-left: auto;
-    margin-right: auto;
-    padding-left: 1rem;
-    padding-right: 1rem;
-    max-width: 1280px;
-  }
-
-  /* تحسينات الموبايل */
-  @media (max-width: 640px) {
-    .container {
-      padding-left: 0.75rem;
-      padding-right: 0.75rem;
-    }
-
-    h1 {
-      font-size: 1.875rem;
-    }
-
-    h2 {
-      font-size: 1.5rem;
-    }
-
-    h3 {
-      font-size: 1.25rem;
-    }
-
-    p {
-      font-size: 0.95rem;
-    }
-
-    button {
-      font-size: 0.95rem;
-      padding: 0.625rem 1rem !important;
-    }
-  }
-
-  @media (max-width: 768px) {
-    .container {
-      max-width: 100%;
-    }
-  }
-
-  .flex {
-    display: flex;
-    min-width: 0;
-    min-height: 0;
-  }
-
-  /* زر أساسي مع توهج سيان */
-  .btn-cosmic {
-    padding-left: 1.5rem;
-    padding-right: 1.5rem;
-    padding-top: 0.75rem;
-    padding-bottom: 0.75rem;
-    border-radius: 0.5rem;
-    font-weight: bold;
-    transition: all 0.3s;
-    background: linear-gradient(135deg, rgb(34, 211, 238) 0%, rgb(6, 182, 212) 100%);
-    box-shadow: 0 0 20px rgba(34, 211, 238, 0.5), inset 0 0 20px rgba(255, 255, 255, 0.1);
-    color: rgb(15, 23, 42);
-    min-height: 2.75rem;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-
-  @media (max-width: 640px) {
-    .btn-cosmic {
-      padding-left: 1rem;
-      padding-right: 1rem;
-      padding-top: 0.625rem;
-      padding-bottom: 0.625rem;
-      min-height: 2.5rem;
-      font-size: 0.95rem;
-    }
-  }
-
-  .btn-cosmic:hover {
-    box-shadow: 0 0 30px rgba(34, 211, 238, 0.8), inset 0 0 20px rgba(255, 255, 255, 0.2);
-    transform: translateY(-2px);
-  }
-
-  .btn-cosmic:active {
-    transform: translateY(0);
-  }
-
-  /* زر ثانوي */
-  .btn-secondary {
-    padding-left: 1.5rem;
-    padding-right: 1.5rem;
-    padding-top: 0.75rem;
-    padding-bottom: 0.75rem;
-    border-radius: 0.5rem;
-    font-weight: bold;
-    transition: all 0.3s;
-    background: rgba(30, 41, 59, 0.8);
-    border: 2px solid rgb(34, 211, 238);
-    color: rgb(34, 211, 238);
-    box-shadow: 0 0 10px rgba(34, 211, 238, 0.3);
-    min-height: 2.75rem;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-
-  @media (max-width: 640px) {
-    .btn-secondary {
-      padding-left: 1rem;
-      padding-right: 1rem;
-      padding-top: 0.625rem;
-      padding-bottom: 0.625rem;
-      min-height: 2.5rem;
-      font-size: 0.95rem;
-    }
-  }
-
-  .btn-secondary:hover {
-    background: rgba(34, 211, 238, 0.1);
-    box-shadow: 0 0 20px rgba(34, 211, 238, 0.6);
-  }
-
-  /* بطاقة مع توهج */
-  .card-cosmic {
-    border-radius: 0.5rem;
-    padding: 1.5rem;
-    backdrop-filter: blur(0.5rem);
-    background: rgba(30, 41, 59, 0.7);
-    border: 1px solid rgba(34, 211, 238, 0.3);
-    box-shadow: 0 0 20px rgba(34, 211, 238, 0.2), inset 0 0 20px rgba(34, 211, 238, 0.05);
-  }
-
-  .card-cosmic:hover {
-    border-color: rgba(34, 211, 238, 0.5);
-    box-shadow: 0 0 30px rgba(34, 211, 238, 0.4), inset 0 0 20px rgba(34, 211, 238, 0.1);
-  }
-
-  /* عنوان مع توهج */
-  .title-cosmic {
-    font-size: 1.875rem;
-    font-weight: bold;
-    background: linear-gradient(135deg, rgb(226, 232, 240) 0%, rgb(34, 211, 238) 100%);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-clip: text;
-    text-shadow: 0 0 30px rgba(34, 211, 238, 0.3);
-  }
-
-  @media (max-width: 640px) {
-    .title-cosmic {
-      font-size: 1.5rem;
-    }
-  }
-
-  /* نص مع توهج */
-  .text-glow {
-    text-shadow: 0 0 10px rgba(34, 211, 238, 0.5);
-  }
-
-  /* تأثير الإجابة الصحيحة */
-  .correct-answer {
-    border: 2px solid rgb(34, 197, 94);
-    background: rgba(34, 197, 94, 0.1);
-    box-shadow: 0 0 20px rgba(34, 197, 94, 0.5);
-    animation: correctPulse 0.6s ease-out;
-  }
-
-  @keyframes correctPulse {
-    0% {
-      transform: scale(1);
-      box-shadow: 0 0 20px rgba(34, 197, 94, 0.5);
-    }
-    50% {
-      transform: scale(1.05);
-      box-shadow: 0 0 40px rgba(34, 197, 94, 0.8);
-    }
-    100% {
-      transform: scale(1);
-      box-shadow: 0 0 20px rgba(34, 197, 94, 0.5);
-    }
-  }
-
-  /* تأثير الإجابة الخاطئة */
-  .wrong-answer {
-    border: 2px solid rgb(239, 68, 68);
-    background: rgba(239, 68, 68, 0.1);
-    box-shadow: 0 0 20px rgba(239, 68, 68, 0.5);
-    animation: wrongShake 0.5s ease-out;
-  }
-
-  @keyframes wrongShake {
-    0%, 100% {
-      transform: translateX(0);
-    }
-    25% {
-      transform: translateX(-10px);
-    }
-    75% {
-      transform: translateX(10px);
-    }
-  }
-
-  /* شاشة الاحتفال */
-  .celebration-container {
-    position: fixed;
-    inset: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    pointer-events: none;
-    z-index: 50;
-  }
-
-  .confetti {
-    position: absolute;
-    width: 0.5rem;
-    height: 0.5rem;
-    border-radius: 9999px;
-    animation: confettiFall 3s ease-out forwards;
-  }
-
-  @keyframes confettiFall {
-    to {
-      transform: translateY(100vh) rotate(360deg);
-      opacity: 0;
-    }
-  }
-
-  /* خط أفقي مع توهج */
-  .divider-cosmic {
-    height: 0.25rem;
-    margin-top: 2rem;
-    margin-bottom: 2rem;
-    background: linear-gradient(90deg, transparent, rgb(34, 211, 238), transparent);
-    box-shadow: 0 0 20px rgba(34, 211, 238, 0.5);
-  }
-
-  /* شريط التقدم */
-  .progress-cosmic {
-    height: 0.5rem;
-    border-radius: 9999px;
-    overflow: hidden;
-    background: rgba(30, 41, 59, 0.8);
-    border: 1px solid rgba(34, 211, 238, 0.3);
-  }
-
-  .progress-cosmic-fill {
-    height: 100%;
-    transition: all 0.5s;
-    background: linear-gradient(90deg, rgb(34, 211, 238), rgb(168, 85, 247));
-    box-shadow: 0 0 10px rgba(34, 211, 238, 0.5);
-  }
-
-  /* نموذج الإدخال */
-  .input-cosmic {
-    width: 100%;
-    padding-left: 1rem;
-    padding-right: 1rem;
-    padding-top: 0.75rem;
-    padding-bottom: 0.75rem;
-    border-radius: 0.5rem;
-    font-family: 'Cairo', sans-serif;
-    background: rgba(30, 41, 59, 0.8);
-    border: 1px solid rgba(34, 211, 238, 0.3);
-    color: rgb(226, 232, 240);
-    transition: all 0.3s ease;
-  }
-
-  .input-cosmic:focus {
-    outline: none;
-    border-color: rgb(34, 211, 238);
-    box-shadow: 0 0 20px rgba(34, 211, 238, 0.5);
-  }
-
-  .input-cosmic::placeholder {
-    color: rgba(226, 232, 240, 0.5);
-  }
-
-  /* جدول */
-  .table-cosmic {
-    width: 100%;
-  }
-
-  .table-cosmic th {
-    background: rgba(30, 41, 59, 0.5);
-    color: rgb(34, 211, 238);
-    font-weight: bold;
-    padding-top: 0.75rem;
-    padding-bottom: 0.75rem;
-    padding-left: 1rem;
-    padding-right: 1rem;
-    text-align: right;
-    border-bottom: 2px solid rgba(34, 211, 238, 0.3);
-  }
-
-  .table-cosmic td {
-    padding-top: 0.75rem;
-    padding-bottom: 0.75rem;
-    padding-left: 1rem;
-    padding-right: 1rem;
-    border-bottom: 1px solid rgba(71, 85, 105, 0.5);
-  }
-
-  .table-cosmic tr:hover {
-    background: rgba(30, 41, 59, 0.3);
-  }
-
-  /* شارة الترتيب */
-  .rank-badge {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 2rem;
-    height: 2rem;
-    border-radius: 9999px;
-    font-weight: bold;
-    background: linear-gradient(135deg, rgb(34, 211, 238) 0%, rgb(168, 85, 247) 100%);
-    color: rgb(15, 23, 42);
-    box-shadow: 0 0 10px rgba(34, 211, 238, 0.5);
-  }
-
-  /* شارة الفئة */
-  .category-badge {
-    display: inline-block;
-    padding-left: 0.75rem;
-    padding-right: 0.75rem;
-    padding-top: 0.25rem;
-    padding-bottom: 0.25rem;
-    border-radius: 9999px;
-    font-size: 0.875rem;
-    font-weight: bold;
-    background: rgba(34, 211, 238, 0.2);
-    border: 1px solid rgb(34, 211, 238);
-    color: rgb(34, 211, 238);
-  }
-
-  /* تأثير الدخول */
-  .fade-in {
-    animation: fadeIn 0.5s ease-out;
-  }
-
-  @keyframes fadeIn {
-    from {
-      opacity: 0;
-      transform: translateY(10px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
-  }
-
-  /* تأثير الخروج */
-  .fade-out {
-    animation: fadeOut 0.3s ease-out forwards;
-  }
-
-  @keyframes fadeOut {
-    to {
-      opacity: 0;
-      transform: translateY(-10px);
-    }
-  }
-
-  /* كرة كوكبية */
-  .planet {
-    border-radius: 9999px;
-    background: radial-gradient(circle at 30% 30%, rgba(34, 211, 238, 0.3), transparent);
-    box-shadow: inset -20px -20px 40px rgba(0, 0, 0, 0.5), 0 0 30px rgba(34, 211, 238, 0.2);
-  }
+.answer-btn.wrong {
+  border-color: var(--red-err);
+  background: linear-gradient(135deg, rgba(192, 57, 43, 0.3) 0%, var(--navy-light) 100%);
+  color: #f87171;
 }
 
-/* تصحيح للعناصر الخاصة */
-input[type="text"],
-input[type="email"],
-input[type="password"],
-input[type="number"],
-textarea,
-select {
-  font-family: 'Cairo', sans-serif;
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
-/* دعم الوضع المظلم (الوضع الافتراضي) */
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
-  }
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
 }
 
-/* تقليل الحركة للمستخدمين الذين يفضلون ذلك */
-@media (prefers-reduced-motion: reduce) {
-  * {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-  }
+@keyframes pulse-gold {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(200, 160, 64, 0.4); }
+  50% { box-shadow: 0 0 0 8px rgba(200, 160, 64, 0); }
+}
+
+@keyframes spin-slow {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes countdown {
+  from { stroke-dashoffset: 0; }
+  to { stroke-dashoffset: 283; }
+}
+
+.animate-fade-in-up { animation: fadeInUp 0.4s ease-out forwards; }
+.animate-float { animation: float 3s ease-in-out infinite; }
+.animate-pulse-gold { animation: pulse-gold 2s ease-in-out infinite; }
+.animate-spin-slow { animation: spin-slow 10s linear infinite; }
+
+.glow-gold { box-shadow: 0 0 20px rgba(200, 160, 64, 0.4), 0 0 40px rgba(200, 160, 64, 0.2); }
+.glow-green { box-shadow: 0 0 20px rgba(26, 107, 60, 0.4); }
+
+input, textarea, select {
+  font-family: "Cairo", sans-serif;
+  direction: rtl;
+  background-color: var(--navy-light);
+  color: var(--cream-light);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+input:focus, textarea:focus, select:focus {
+  outline: none;
+  border-color: var(--gold);
+  box-shadow: 0 0 0 2px rgba(200, 160, 64, 0.15);
+}
+
+.lobby-card { transition: all 0.25s ease; cursor: pointer; }
+.lobby-card:hover { transform: translateY(-4px); box-shadow: 0 8px 30px rgba(200, 160, 64, 0.15); }
+
+.rank-1 { color: #ffd700; }
+.rank-2 { color: #c0c0c0; }
+.rank-3 { color: #cd7f32; }
+
+.status-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.status-waiting { background: var(--gold); }
+.status-playing { background: #4ade80; }
+.status-finished { background: #6b7280; }
+
+/* Chat bubble */
+.chat-bubble {
+  background: var(--navy-light);
+  border: 1px solid var(--border);
+  border-radius: 12px 12px 4px 12px;
+  padding: 8px 12px;
+  max-width: 80%;
+  word-break: break-word;
+}
+
+.chat-bubble.own {
+  background: linear-gradient(135deg, rgba(200,160,64,0.15), var(--navy-light));
+  border-color: var(--border-strong);
+  border-radius: 12px 12px 12px 4px;
+}
+
+/* Confetti (winner celebration) */
+.confetti-piece {
+  position: fixed;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  animation: starFall linear forwards;
+}
+
+@keyframes starFall {
+  0% { transform: translateY(-20px) rotate(0deg); opacity: 1; }
+  100% { transform: translateY(110vh) rotate(720deg); opacity: 0; }
+}
+
+@theme inline {
+  --color-background: var(--navy);
+  --color-foreground: var(--cream-light);
+  --color-primary: var(--gold);
+  --color-primary-foreground: var(--navy);
+  --color-secondary: var(--navy-light);
+  --color-secondary-foreground: var(--cream);
+  --color-muted: var(--navy-mid);
+  --color-muted-foreground: var(--cream-dark);
+  --color-border: var(--border);
+  --color-ring: var(--gold);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: var(--radius);
+  --radius-lg: calc(var(--radius) + 4px);
+  --radius-xl: calc(var(--radius) + 8px);
 }

@@ -1,270 +1,164 @@
 import { useState } from "react";
-import { useAuth } from "@/_core/hooks/useAuth";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useLocation } from "wouter";
 import { trpc } from "@/lib/trpc";
+import { useAuth } from "@/_core/hooks/useAuth";
+import { GAME_CATEGORIES, GAME_MODES } from "@shared/const";
 import { toast } from "sonner";
-import { ArrowRight, Sparkles } from "lucide-react";
-
-const CATEGORIES = [
-  { id: "إسلاميات", label: "إسلاميات" },
-  { id: "علوم", label: "علوم" },
-  { id: "فن", label: "فن" },
-  { id: "ثقافة عامة", label: "ثقافة عامة" },
-  { id: "تاريخ", label: "تاريخ" },
-  { id: "جغرافيا", label: "جغرافيا" },
-];
-
-const GAME_MODES = [
-  { id: "race", label: "🏃 وضع السباق", description: "سابق الآخرين للإجابة بسرعة" },
-  { id: "rounds", label: "🔄 وضع الجولات", description: "جولات متتالية مع تراكم النقاط" },
-  { id: "challenge", label: "⚔️ وضع التحدي", description: "تحدٍ مباشر بينك وبين لاعب آخر" },
-];
 
 export default function CreateRoom() {
-  const { user, isAuthenticated } = useAuth();
   const [, navigate] = useLocation();
-  const [formData, setFormData] = useState({
-    roomName: "",
-    gameMode: "race" as "race" | "rounds" | "challenge",
-    maxPlayers: 4,
-    category: "ثقافة عامة",
-    questionCount: 10,
+  const { user } = useAuth({ redirectOnUnauthenticated: true });
+
+  const [name, setName] = useState("");
+  const [mode, setMode] = useState<"race" | "rounds" | "duel">("race");
+  const [category, setCategory] = useState<string>("sudanese");
+  const [maxPlayers, setMaxPlayers] = useState(6);
+  const [questionCount, setQuestionCount] = useState(10);
+
+  const createMutation = trpc.game.createRoom.useMutation({
+    onSuccess: (room) => {
+      toast.success("تم إنشاء الغرفة!");
+      navigate(`/room/${room.code}`);
+    },
+    onError: (err) => {
+      toast.error(err.message ?? "حدث خطأ");
+    },
   });
 
-  const createRoomMutation = trpc.gameRooms.create.useMutation({
-    onSuccess: (data) => {
-      toast.success("تم إنشاء الغرفة بنجاح!");
-      navigate(`/room/${data.id}`);
-    },
-    onError: (error) => {
-      toast.error(error.message || "فشل في إنشاء الغرفة");
-    },
-  });
-
-  if (!isAuthenticated) {
-    return (
-      <div className="min-h-screen flex items-center justify-center px-4">
-        <Card className="card-cosmic p-6 md:p-8 text-center max-w-md w-full">
-          <p className="text-lg md:text-xl text-slate-300 mb-4">يجب تسجيل الدخول أولاً</p>
-          <Button className="btn-cosmic w-full" onClick={() => navigate("/")}>
-            العودة
-          </Button>
-        </Card>
-      </div>
-    );
-  }
-
-  const handleSubmit = (e: React.FormEvent) => {
+  function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!formData.roomName.trim()) {
-      toast.error("الرجاء إدخال اسم الغرفة");
+    if (!name.trim()) {
+      toast.error("أدخل اسم الغرفة");
       return;
     }
-    createRoomMutation.mutate(formData);
-  };
+    createMutation.mutate({ name: name.trim(), mode, category: category as any, maxPlayers, questionCount });
+  }
 
   return (
-    <div className="min-h-screen relative z-10">
-      {/* الشريط العلوي */}
-      <header className="border-b border-cyan-400/30 backdrop-blur-sm sticky top-0 z-40">
-        <div className="container flex items-center gap-2 md:gap-4 py-3 md:py-4">
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => navigate("/")}
-            className="text-cyan-400 hover:bg-cyan-400/10 flex-shrink-0"
-          >
-            <ArrowRight className="w-5 md:w-6 h-5 md:h-6" />
-          </Button>
-          <h1 className="text-lg md:text-2xl font-bold title-cosmic truncate">إنشاء غرفة</h1>
-        </div>
-      </header>
+    <div className="min-h-screen flex flex-col">
+      {/* Nav */}
+      <nav className="flex items-center justify-between px-6 py-4 border-b" style={{ borderColor: "var(--border)" }}>
+        <button onClick={() => navigate("/lobby")} className="flex items-center gap-2 text-gold hover:opacity-80">
+          <span>→</span>
+          <span className="text-sm">الغرف</span>
+        </button>
+        <span className="text-gold font-bold" style={{ fontFamily: "Amiri, serif" }}>🕌 إنشاء غرفة</span>
+        <div />
+      </nav>
 
-      {/* المحتوى الرئيسي */}
-      <div className="container py-8 md:py-12">
-        <div className="grid lg:grid-cols-3 gap-6 md:gap-8">
-          {/* النموذج */}
-          <div className="lg:col-span-2">
-            <Card className="card-cosmic p-6 md:p-8">
-              <form onSubmit={handleSubmit} className="space-y-6 md:space-y-8">
-                {/* اسم الغرفة */}
-                <div className="space-y-2">
-                  <Label className="text-cyan-400 font-bold text-sm md:text-base">اسم الغرفة</Label>
-                  <Input
-                    className="input-cosmic text-sm md:text-base"
-                    placeholder="مثال: غرفة الثقافة"
-                    value={formData.roomName}
-                    onChange={(e) =>
-                      setFormData({ ...formData, roomName: e.target.value })
-                    }
-                  />
-                </div>
-
-                {/* وضع اللعبة */}
-                <div className="space-y-3 md:space-y-4">
-                  <Label className="text-cyan-400 font-bold text-sm md:text-base">وضع اللعبة</Label>
-                  <div className="grid gap-2 md:gap-3">
-                    {GAME_MODES.map((mode) => (
-                      <button
-                        key={mode.id}
-                        type="button"
-                        onClick={() =>
-                          setFormData({
-                            ...formData,
-                            gameMode: mode.id as "race" | "rounds" | "challenge",
-                          })
-                        }
-                        className={`p-3 md:p-4 rounded-lg text-right transition-all text-sm md:text-base ${
-                          formData.gameMode === mode.id
-                            ? "card-cosmic border-2 border-cyan-400"
-                            : "card-cosmic"
-                        }`}
-                      >
-                        <div className="font-bold text-base md:text-lg">{mode.label}</div>
-                        <div className="text-xs md:text-sm text-slate-400">
-                          {mode.description}
-                        </div>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* الفئة */}
-                <div className="space-y-2">
-                  <Label className="text-cyan-400 font-bold text-sm md:text-base">الفئة</Label>
-                  <Select value={formData.category} onValueChange={(value) =>
-                    setFormData({ ...formData, category: value })
-                  }>
-                    <SelectTrigger className="input-cosmic">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent className="bg-slate-900 border-cyan-400/30">
-                      {CATEGORIES.map((cat) => (
-                        <SelectItem key={cat.id} value={cat.id}>
-                          {cat.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                {/* عدد اللاعبين */}
-                <div className="space-y-2">
-                  <Label className="text-cyan-400 font-bold">
-                    عدد اللاعبين الأقصى
-                  </Label>
-                  <Select
-                    value={formData.maxPlayers.toString()}
-                    onValueChange={(value) =>
-                      setFormData({ ...formData, maxPlayers: parseInt(value) })
-                    }
-                  >
-                    <SelectTrigger className="input-cosmic">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent className="bg-slate-900 border-cyan-400/30">
-                      {[2, 3, 4, 5, 6, 7, 8].map((num) => (
-                        <SelectItem key={num} value={num.toString()}>
-                          {num} لاعبين
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                {/* عدد الأسئلة */}
-                <div className="space-y-2">
-                  <Label className="text-cyan-400 font-bold">عدد الأسئلة</Label>
-                  <Select
-                    value={formData.questionCount.toString()}
-                    onValueChange={(value) =>
-                      setFormData({ ...formData, questionCount: parseInt(value) })
-                    }
-                  >
-                    <SelectTrigger className="input-cosmic">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent className="bg-slate-900 border-cyan-400/30">
-                      {[5, 10, 15, 20, 30, 50].map((num) => (
-                        <SelectItem key={num} value={num.toString()}>
-                          {num} أسئلة
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                {/* زر الإنشاء */}
-                <Button
-                  type="submit"
-                  className="btn-cosmic w-full text-lg py-6"
-                  disabled={createRoomMutation.isPending}
-                >
-                  {createRoomMutation.isPending ? "جاري الإنشاء..." : "إنشاء الغرفة"}
-                </Button>
-              </form>
-            </Card>
+      <div className="flex-1 flex items-center justify-center px-4 py-8">
+        <div className="w-full max-w-lg animate-fade-in-up">
+          {/* Title */}
+          <div className="text-center mb-8">
+            <div className="text-5xl mb-3 animate-float">🎮</div>
+            <h1 className="text-2xl font-bold text-gold-light mb-1" style={{ fontFamily: "Amiri, serif" }}>
+              غرفة جديدة
+            </h1>
+            <p className="text-cream-dark text-sm">اضبط إعدادات غرفتك وادعُ أصدقاءك</p>
           </div>
 
-          {/* الملخص */}
-          <div className="space-y-6">
-            <Card className="card-cosmic p-6">
-              <h3 className="text-xl font-bold text-cyan-400 mb-4">ملخص الإعدادات</h3>
-              <div className="space-y-4 text-sm">
-                <div>
-                  <div className="text-slate-400">اسم الغرفة</div>
-                  <div className="text-white font-bold">
-                    {formData.roomName || "لم يتم إدخال اسم"}
-                  </div>
-                </div>
-                <div className="divider-cosmic"></div>
-                <div>
-                  <div className="text-slate-400">وضع اللعبة</div>
-                  <div className="text-white font-bold">
-                    {GAME_MODES.find((m) => m.id === formData.gameMode)?.label}
-                  </div>
-                </div>
-                <div className="divider-cosmic"></div>
-                <div>
-                  <div className="text-slate-400">الفئة</div>
-                  <div className="text-white font-bold">{formData.category}</div>
-                </div>
-                <div className="divider-cosmic"></div>
-                <div>
-                  <div className="text-slate-400">عدد اللاعبين</div>
-                  <div className="text-white font-bold">
-                    {formData.maxPlayers} لاعبين
-                  </div>
-                </div>
-                <div className="divider-cosmic"></div>
-                <div>
-                  <div className="text-slate-400">عدد الأسئلة</div>
-                  <div className="text-white font-bold">
-                    {formData.questionCount} سؤال
-                  </div>
+          <form onSubmit={handleSubmit} className="card-islamic p-6 space-y-6">
+            {/* Room Name */}
+            <div>
+              <label className="text-cream text-sm font-semibold block mb-2">اسم الغرفة</label>
+              <input
+                value={name}
+                onChange={e => setName(e.target.value)}
+                placeholder="مثال: غرفة الأبطال"
+                maxLength={50}
+                className="w-full px-4 py-3 rounded-lg text-sm"
+              />
+            </div>
+
+            {/* Category */}
+            <div>
+              <label className="text-cream text-sm font-semibold block mb-3">الفئة</label>
+              <div className="grid grid-cols-4 gap-2">
+                {GAME_CATEGORIES.map(cat => (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => setCategory(cat.id)}
+                    className="p-3 rounded-lg border text-center transition-all"
+                    style={{
+                      borderColor: category === cat.id ? cat.color : "var(--border)",
+                      background: category === cat.id ? `${cat.color}20` : "var(--navy-light)",
+                    }}
+                  >
+                    <div className="text-xl mb-1">{cat.icon}</div>
+                    <div className="text-xs text-cream-dark leading-tight">{cat.label}</div>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Game Mode */}
+            <div>
+              <label className="text-cream text-sm font-semibold block mb-3">وضع اللعب</label>
+              <div className="grid grid-cols-3 gap-2">
+                {GAME_MODES.map(m => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => setMode(m.id as any)}
+                    className="p-3 rounded-lg border text-center transition-all"
+                    style={{
+                      borderColor: mode === m.id ? "var(--gold)" : "var(--border)",
+                      background: mode === m.id ? "rgba(200,160,64,0.15)" : "var(--navy-light)",
+                    }}
+                  >
+                    <div className="text-xl mb-1">{m.icon}</div>
+                    <div className="text-xs text-cream-dark">{m.label}</div>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Settings Row */}
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="text-cream text-sm font-semibold block mb-2">
+                  عدد اللاعبين: <span className="text-gold">{maxPlayers}</span>
+                </label>
+                <input
+                  type="range"
+                  min={2}
+                  max={8}
+                  value={maxPlayers}
+                  onChange={e => setMaxPlayers(Number(e.target.value))}
+                  className="w-full accent-yellow-500"
+                />
+                <div className="flex justify-between text-xs text-cream-dark mt-1">
+                  <span>2</span><span>8</span>
                 </div>
               </div>
-            </Card>
+              <div>
+                <label className="text-cream text-sm font-semibold block mb-2">
+                  عدد الأسئلة: <span className="text-gold">{questionCount}</span>
+                </label>
+                <input
+                  type="range"
+                  min={5}
+                  max={20}
+                  step={5}
+                  value={questionCount}
+                  onChange={e => setQuestionCount(Number(e.target.value))}
+                  className="w-full accent-yellow-500"
+                />
+                <div className="flex justify-between text-xs text-cream-dark mt-1">
+                  <span>5</span><span>20</span>
+                </div>
+              </div>
+            </div>
 
-            {/* نصائح */}
-            <Card className="card-cosmic p-6">
-              <h3 className="text-lg font-bold text-purple-400 mb-4 flex items-center gap-2">
-                <Sparkles className="w-5 h-5" />
-                نصائح مفيدة
-              </h3>
-              <ul className="space-y-3 text-sm text-slate-300">
-                <li>✓ اختر فئة تهمك لتستمتع باللعبة</li>
-                <li>✓ ابدأ بعدد أسئلة قليل لاختبار اللعبة</li>
-                <li>✓ اختر وضع لعبة يناسب مستوى لاعبيك</li>
-                <li>✓ أضف أصدقاءك للعب معك</li>
-              </ul>
-            </Card>
-          </div>
+            <button
+              type="submit"
+              disabled={createMutation.isPending}
+              className="btn-gold w-full py-3 text-base"
+            >
+              {createMutation.isPending ? "جاري الإنشاء..." : "إنشاء الغرفة 🚀"}
+            </button>
+          </form>
         </div>
       </div>
     </div>
